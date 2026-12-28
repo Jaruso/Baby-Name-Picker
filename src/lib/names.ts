@@ -42,9 +42,10 @@ const FALLBACK_MALE = [
   "Stephen", "Tobias", "Tristan", "Victor", "Vincent", "Walter", "Wesley", "Wilfred", "Xavier", "Zachary",
 ];
 
-const ENGLISH_NAME_ALLOWLIST = new Set(
-  [...FALLBACK_FEMALE, ...FALLBACK_MALE].map((name) => name.toLocaleLowerCase()),
-);
+const ENGLISH_NAME_ALLOWLISTS = {
+  female: new Set(FALLBACK_FEMALE.map((name) => name.toLocaleLowerCase())),
+  male: new Set(FALLBACK_MALE.map((name) => name.toLocaleLowerCase())),
+};
 
 function toOptions(
   values: Array<{ name: string; gender: "female" | "male"; origin: string }>,
@@ -104,7 +105,11 @@ export async function fetchNameBatch(
     const payload = (await response.json()) as { results?: RandomUserResult[] };
     const allowedNationalities = new Set(ALLOWED_NAME_NATIONALITIES.map((code) => code.toUpperCase()));
     const results = (payload.results ?? []).filter(
-      (person) => allowedNationalities.has(person.nat) && isAllowedEnglishName(person.name.first),
+      (person) =>
+        allowedNationalities.has(person.nat) &&
+        (person.gender === "female" || person.gender === "male") &&
+        (filter === "all" || person.gender === filter) &&
+        isAllowedEnglishName(person.name.first, filter),
     );
     const apiNames = toOptions(
       results.map((person) => ({
@@ -144,6 +149,10 @@ export function buildNameApiUrl(filter: NameFilter, seed: string, page = 1): str
   return `https://randomuser.me/api/1.4/?${query.toString()}`;
 }
 
-export function isAllowedEnglishName(name: string): boolean {
-  return ENGLISH_NAME_ALLOWLIST.has(name.toLocaleLowerCase());
+export function isAllowedEnglishName(name: string, filter: NameFilter = "all"): boolean {
+  const key = name.toLocaleLowerCase();
+  if (filter === "all") {
+    return ENGLISH_NAME_ALLOWLISTS.female.has(key) || ENGLISH_NAME_ALLOWLISTS.male.has(key);
+  }
+  return ENGLISH_NAME_ALLOWLISTS[filter].has(key);
 }
